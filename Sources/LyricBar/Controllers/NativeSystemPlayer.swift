@@ -31,43 +31,50 @@ private class MediaRemoteLoader {
     private func loadFramework() {
         let frameworkPath = "/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote"
         
+        print("[MediaRemoteLoader] Attempting to load: \(frameworkPath)")
+        
         guard let handle = dlopen(frameworkPath, RTLD_NOW) else {
-            print("[MediaRemoteLoader] Failed to load MediaRemote framework")
+            print("[MediaRemoteLoader] ❌ Failed to load MediaRemote framework")
             if let error = dlerror() {
-                print("[MediaRemoteLoader] Error: \(String(cString: error))")
+                print("[MediaRemoteLoader] dlopen error: \(String(cString: error))")
             }
             return
         }
         
+        print("[MediaRemoteLoader] ✅ Framework loaded successfully")
         self.handle = handle
         
         // Load function pointers
-        registerNotificationsPtr = unsafeBitCast(
-            dlsym(handle, "MRMediaRemoteRegisterForNowPlayingNotifications"),
-            to: (@convention(c) (DispatchQueue) -> Void).self
-        )
+        guard let regPtr = dlsym(handle, "MRMediaRemoteRegisterForNowPlayingNotifications") else {
+            print("[MediaRemoteLoader] ❌ Failed to load MRMediaRemoteRegisterForNowPlayingNotifications")
+            return
+        }
+        registerNotificationsPtr = unsafeBitCast(regPtr, to: (@convention(c) (DispatchQueue) -> Void).self)
         
-        unregisterNotificationsPtr = unsafeBitCast(
-            dlsym(handle, "MRMediaRemoteUnregisterForNowPlayingNotifications"),
-            to: (@convention(c) () -> Void).self
-        )
+        guard let unregPtr = dlsym(handle, "MRMediaRemoteUnregisterForNowPlayingNotifications") else {
+            print("[MediaRemoteLoader] ❌ Failed to load MRMediaRemoteUnregisterForNowPlayingNotifications")
+            return
+        }
+        unregisterNotificationsPtr = unsafeBitCast(unregPtr, to: (@convention(c) () -> Void).self)
         
-        getNowPlayingInfoPtr = unsafeBitCast(
-            dlsym(handle, "MRMediaRemoteGetNowPlayingInfo"),
-            to: (@convention(c) (DispatchQueue, @escaping ([String: Any]) -> Void) -> Void).self
-        )
+        guard let getInfoPtr = dlsym(handle, "MRMediaRemoteGetNowPlayingInfo") else {
+            print("[MediaRemoteLoader] ❌ Failed to load MRMediaRemoteGetNowPlayingInfo")
+            return
+        }
+        getNowPlayingInfoPtr = unsafeBitCast(getInfoPtr, to: (@convention(c) (DispatchQueue, @escaping ([String: Any]) -> Void) -> Void).self)
         
-        getIsPlayingPtr = unsafeBitCast(
-            dlsym(handle, "MRMediaRemoteGetNowPlayingApplicationIsPlaying"),
-            to: (@convention(c) (DispatchQueue, @escaping (Bool) -> Void) -> Void).self
-        )
+        guard let isPlayingPtr = dlsym(handle, "MRMediaRemoteGetNowPlayingApplicationIsPlaying") else {
+            print("[MediaRemoteLoader] ❌ Failed to load MRMediaRemoteGetNowPlayingApplicationIsPlaying")
+            return
+        }
+        getIsPlayingPtr = unsafeBitCast(isPlayingPtr, to: (@convention(c) (DispatchQueue, @escaping (Bool) -> Void) -> Void).self)
         
         isLoaded = registerNotificationsPtr != nil && getNowPlayingInfoPtr != nil
         
         if isLoaded {
-            print("[MediaRemoteLoader] Successfully loaded MediaRemote framework")
+            print("[MediaRemoteLoader] ✅ All MediaRemote functions loaded successfully")
         } else {
-            print("[MediaRemoteLoader] Failed to load some MediaRemote functions")
+            print("[MediaRemoteLoader] ❌ Failed to load some MediaRemote functions")
         }
     }
     
