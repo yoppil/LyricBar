@@ -33,10 +33,6 @@ let package = Package(
             path: "Sources/LyricBar",
             resources: [
                 .process("Resources")
-            ],
-            linkerSettings: [
-                .unsafeFlags(["-Xlinker", "-framework", "-Xlinker", "MediaRemote"],
-                             .when(platforms: [.macOS]))
             ]
         )
     ]

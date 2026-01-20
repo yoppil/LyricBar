@@ -9,24 +9,94 @@ import Foundation
 import Combine
 import MusicPlayer
 
-// MARK: - MediaRemote Framework Bridge
+// MARK: - MediaRemote Framework Bridge (Dynamic Loading)
 
-/// MediaRemote framework function declarations
-/// These are private APIs from Apple's MediaRemote framework
-@_silgen_name("MRMediaRemoteRegisterForNowPlayingNotifications")
-func MRMediaRemoteRegisterForNowPlayingNotifications(_ queue: DispatchQueue)
-
-@_silgen_name("MRMediaRemoteUnregisterForNowPlayingNotifications")
-func MRMediaRemoteUnregisterForNowPlayingNotifications()
-
-@_silgen_name("MRMediaRemoteGetNowPlayingInfo")
-func MRMediaRemoteGetNowPlayingInfo(_ queue: DispatchQueue, _ completion: @escaping ([String: Any]) -> Void)
-
-@_silgen_name("MRMediaRemoteGetNowPlayingApplicationIsPlaying")
-func MRMediaRemoteGetNowPlayingApplicationIsPlaying(_ queue: DispatchQueue, _ completion: @escaping (Bool) -> Void)
-
-@_silgen_name("MRMediaRemoteGetNowPlayingApplicationPlaybackState")
-func MRMediaRemoteGetNowPlayingApplicationPlaybackState(_ queue: DispatchQueue, _ completion: @escaping (UInt32) -> Void)
+/// MediaRemote framework function pointers loaded at runtime
+private class MediaRemoteLoader {
+    static let shared = MediaRemoteLoader()
+    
+    private var handle: UnsafeMutableRawPointer?
+    private var isLoaded = false
+    
+    // Function pointers
+    private var registerNotificationsPtr: (@convention(c) (DispatchQueue) -> Void)?
+    private var unregisterNotificationsPtr: (@convention(c) () -> Void)?
+    private var getNowPlayingInfoPtr: (@convention(c) (DispatchQueue, @escaping ([String: Any]) -> Void) -> Void)?
+    private var getIsPlayingPtr: (@convention(c) (DispatchQueue, @escaping (Bool) -> Void) -> Void)?
+    
+    private init() {
+        loadFramework()
+    }
+    
+    private func loadFramework() {
+        let frameworkPath = "/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote"
+        
+        guard let handle = dlopen(frameworkPath, RTLD_NOW) else {
+            print("[MediaRemoteLoader] Failed to load MediaRemote framework")
+            if let error = dlerror() {
+                print("[MediaRemoteLoader] Error: \(String(cString: error))")
+            }
+            return
+        }
+        
+        self.handle = handle
+        
+        // Load function pointers
+        registerNotificationsPtr = unsafeBitCast(
+            dlsym(handle, "MRMediaRemoteRegisterForNowPlayingNotifications"),
+            to: (@convention(c) (DispatchQueue) -> Void).self
+        )
+        
+        unregisterNotificationsPtr = unsafeBitCast(
+            dlsym(handle, "MRMediaRemoteUnregisterForNowPlayingNotifications"),
+            to: (@convention(c) () -> Void).self
+        )
+        
+        getNowPlayingInfoPtr = unsafeBitCast(
+            dlsym(handle, "MRMediaRemoteGetNowPlayingInfo"),
+            to: (@convention(c) (DispatchQueue, @escaping ([String: Any]) -> Void) -> Void).self
+        )
+        
+        getIsPlayingPtr = unsafeBitCast(
+            dlsym(handle, "MRMediaRemoteGetNowPlayingApplicationIsPlaying"),
+            to: (@convention(c) (DispatchQueue, @escaping (Bool) -> Void) -> Void).self
+        )
+        
+        isLoaded = registerNotificationsPtr != nil && getNowPlayingInfoPtr != nil
+        
+        if isLoaded {
+            print("[MediaRemoteLoader] Successfully loaded MediaRemote framework")
+        } else {
+            print("[MediaRemoteLoader] Failed to load some MediaRemote functions")
+        }
+    }
+    
+    func registerForNotifications(_ queue: DispatchQueue) {
+        registerNotificationsPtr?(queue)
+    }
+    
+    func unregisterForNotifications() {
+        unregisterNotificationsPtr?()
+    }
+    
+    func getNowPlayingInfo(_ queue: DispatchQueue, completion: @escaping ([String: Any]) -> Void) {
+        getNowPlayingInfoPtr?(queue, completion)
+    }
+    
+    func getIsPlaying(_ queue: DispatchQueue, completion: @escaping (Bool) -> Void) {
+        getIsPlayingPtr?(queue, completion)
+    }
+    
+    var available: Bool {
+        return isLoaded
+    }
+    
+    deinit {
+        if let handle = handle {
+            dlclose(handle)
+        }
+    }
+}
 
 /// Notification names
 let kMRMediaRemoteNowPlayingInfoDidChangeNotification = "kMRMediaRemoteNowPlayingInfoDidChangeNotification"
@@ -59,6 +129,12 @@ final class NativeSystemPlayer: ObservableObject {
     
     init() {
         print("[NativeSystemPlayer] Initializing...")
+        
+        guard MediaRemoteLoader.shared.available else {
+            print("[NativeSystemPlayer] MediaRemote framework not available!")
+            return
+        }
+        
         setupNotifications()
         updateNowPlayingInfo()
         print("[NativeSystemPlayer] Initialized successfully")
@@ -68,14 +144,16 @@ final class NativeSystemPlayer: ObservableObject {
         // Cleanup notifications synchronously
         observers.forEach { NotificationCenter.default.removeObserver($0) }
         observers.removeAll()
-        MRMediaRemoteUnregisterForNowPlayingNotifications()
+        MediaRemoteLoader.shared.unregisterForNotifications()
     }
     
     // MARK: - Setup
     
     private func setupNotifications() {
+        guard MediaRemoteLoader.shared.available else { return }
+        
         // Register for MediaRemote notifications
-        MRMediaRemoteRegisterForNowPlayingNotifications(updateQueue)
+        MediaRemoteLoader.shared.registerForNotifications(updateQueue)
         
         // Observe info changes
         let infoObserver = NotificationCenter.default.addObserver(
@@ -119,7 +197,9 @@ final class NativeSystemPlayer: ObservableObject {
     // MARK: - Update Methods
     
     private func updateNowPlayingInfo() {
-        MRMediaRemoteGetNowPlayingInfo(updateQueue) { [weak self] info in
+        guard MediaRemoteLoader.shared.available else { return }
+        
+        MediaRemoteLoader.shared.getNowPlayingInfo(updateQueue) { [weak self] info in
             Task { @MainActor [weak self] in
                 guard let self = self else { return }
                 
@@ -156,7 +236,9 @@ final class NativeSystemPlayer: ObservableObject {
     }
     
     private func updatePlaybackState() {
-        MRMediaRemoteGetNowPlayingApplicationIsPlaying(updateQueue) { [weak self] isPlaying in
+        guard MediaRemoteLoader.shared.available else { return }
+        
+        MediaRemoteLoader.shared.getIsPlaying(updateQueue) { [weak self] isPlaying in
             Task { @MainActor [weak self] in
                 self?.isPlaying = isPlaying
                 print("[NativeSystemPlayer] Playback state: \(isPlaying ? "Playing" : "Paused")")

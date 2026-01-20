@@ -1,15 +1,12 @@
 #!/bin/bash
-# Build script for LyricBar with MediaRemote framework support
+# Build script for LyricBar
 
 set -e
 
-echo "Building LyricBar with MediaRemote framework..."
+echo "Building LyricBar..."
 
-# Add MediaRemote framework path
-export FRAMEWORK_SEARCH_PATHS="/System/Library/PrivateFrameworks"
-
-# Build
-swift build -Xlinker -F -Xlinker $FRAMEWORK_SEARCH_PATHS
+# Standard build (MediaRemote is loaded dynamically at runtime)
+swift build
 
 echo "Build completed successfully!"
 echo ""
