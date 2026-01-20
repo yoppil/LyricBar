@@ -65,7 +65,10 @@ final class NativeSystemPlayer: ObservableObject {
     }
     
     deinit {
-        cleanup()
+        // Cleanup notifications synchronously
+        observers.forEach { NotificationCenter.default.removeObserver($0) }
+        observers.removeAll()
+        MRMediaRemoteUnregisterForNowPlayingNotifications()
     }
     
     // MARK: - Setup
@@ -134,12 +137,16 @@ final class NativeSystemPlayer: ObservableObject {
                 
                 print("[NativeSystemPlayer] Track info - Title: \(title), Artist: \(artist), Album: \(album)")
                 
-                // Create a simple track object
-                let track = SimpleTrack(
+                // Create a MusicTrack instance
+                let track = MusicTrack(
+                    id: "\(artist)-\(title)-\(album)",
                     title: title,
-                    artist: artist,
                     album: album,
-                    duration: duration
+                    artist: artist,
+                    duration: duration,
+                    fileURL: nil,
+                    artwork: nil,
+                    originalTrack: nil
                 )
                 
                 self.currentTrack = track
@@ -163,25 +170,5 @@ final class NativeSystemPlayer: ObservableObject {
         updateNowPlayingInfo()
         updatePlaybackState()
     }
-    
-    // MARK: - Cleanup
-    
-    private func cleanup() {
-        observers.forEach { NotificationCenter.default.removeObserver($0) }
-        observers.removeAll()
-        MRMediaRemoteUnregisterForNowPlayingNotifications()
-        print("[NativeSystemPlayer] Cleaned up")
-    }
 }
 
-// MARK: - Simple Track Implementation
-
-/// Simple track structure conforming to MusicTrack protocol
-private struct SimpleTrack: MusicTrack {
-    let title: String
-    let artist: String
-    let album: String
-    let duration: TimeInterval
-    
-    var artwork: MusicPlayer.Artwork? { nil }
-}
