@@ -47,15 +47,69 @@ final class PlayerController: ObservableObject {
     // MARK: - Private Properties
     private var nowPlayingPlayer: MusicPlayers.NowPlaying?
     private var currentPlayer: MusicPlayerProtocol?
+    private var nativeSystemPlayer: NativeSystemPlayer?
     private var cancellables = Set<AnyCancellable>()
     private var playbackTimer: Timer?
     
     private init() {
         print("[PlayerController] Initializing...")
+        setupNativeSystemPlayer()
         setupNowPlaying()
     }
     
     // MARK: - Setup
+    private func setupNativeSystemPlayer() {
+        print("[PlayerController] Setting up Native System Player...")
+        nativeSystemPlayer = NativeSystemPlayer()
+        
+        // Observe native player track changes
+        nativeSystemPlayer?.$currentTrack
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] track in
+                guard let self = self else { return }
+                // Only use native player if automatic or system media is selected
+                if self.selectedPlayer == .automatic || self.selectedPlayer == .systemMedia {
+                    if track?.id != self.currentTrack?.id {
+                        print("[PlayerController] Native track changed: \(track?.title ?? "nil")")
+                        self.handleTrackChange(track)
+                    }
+                }
+            }
+            .store(in: &cancellables)
+        
+        // Observe native player playback state
+        nativeSystemPlayer?.$isPlaying
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] isPlaying in
+                guard let self = self else { return }
+                if self.selectedPlayer == .automatic || self.selectedPlayer == .systemMedia {
+                    let newState: PlayerState = isPlaying ? .playing : .paused
+                    if self.playbackState != newState {
+                        self.playbackState = newState
+                        if isPlaying {
+                            self.startPlaybackTimer()
+                        } else {
+                            self.stopPlaybackTimer()
+                        }
+                    }
+                }
+            }
+            .store(in: &cancellables)
+        
+        // Observe native player playback time
+        nativeSystemPlayer?.$playbackTime
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] time in
+                guard let self = self else { return }
+                if self.selectedPlayer == .automatic || self.selectedPlayer == .systemMedia {
+                    self.playbackTime = time
+                }
+            }
+            .store(in: &cancellables)
+        
+        print("[PlayerController] Native System Player setup complete")
+    }
+    
     private func setupNowPlaying() {
         // Create individual players
         var players: [MusicPlayerProtocol] = []
@@ -129,13 +183,17 @@ final class PlayerController: ObservableObject {
     private func handlePlayerSelection(_ player: SupportedPlayer) {
         print("[PlayerController] Player selection changed to: \(player.rawValue)")
         
-        // Cancel existing subscriptions
+        // Cancel existing subscriptions related to MusicPlayer library
         cancellables.removeAll()
         stopPlaybackTimer()
+        
+        // Re-setup native player (it maintains its own subscriptions)
+        setupNativeSystemPlayer()
         
         switch player {
         case .automatic:
             setupNowPlaying()
+            // Native player is always active, will take precedence if system media is playing
         case .appleMusic:
             if let appleMusic = MusicPlayers.Scriptable(name: .appleMusic) {
                 currentPlayer = appleMusic
@@ -147,20 +205,14 @@ final class PlayerController: ObservableObject {
                 setupObservers()
             }
         case .systemMedia:
-            if MusicPlayers.SystemMedia.available {
-                if let systemMedia = MusicPlayers.SystemMedia() {
-                    print("[PlayerController] SystemMedia initialized successfully")
-                    currentPlayer = systemMedia
-                    setupObservers()
-                    
-                    // Force immediate update
-                    systemMedia.updatePlayerState()
-                } else {
-                    print("[PlayerController] SystemMedia init returned nil")
-                }
-            } else {
-                print("[PlayerController] SystemMedia is NOT available on this system")
-            }
+            // Force use native system player only
+            currentPlayer = nil
+            print("[PlayerController] Using Native System Player exclusively")
+            nativeSystemPlayer?.refreshNowPlaying()
+            // Force use native system player only
+            currentPlayer = nil
+            print("[PlayerController] Using Native System Player exclusively")
+            nativeSystemPlayer?.refreshNowPlaying()
         }
         
         updateFromPlayer()

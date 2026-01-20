@@ -46,6 +46,36 @@ swift build
 swift run LyricBar
 ```
 
+### Using the Build Script (Recommended for MediaRemote support)
+
+```bash
+./build.sh
+.build/debug/LyricBar
+```
+
+The build script properly links the MediaRemote framework for better system-wide now playing detection.
+
+## Technical Details
+
+### Native MediaRemote Integration
+
+LyricBar uses macOS's native MediaRemote framework to detect system-wide now playing information. This enables:
+
+- **Browser-based music streaming** (YouTube Music, Spotify Web Player, etc.)
+- **Any app that publishes to macOS Now Playing** (Arc, Chrome, Safari)
+- **Better reliability** than AppleScript-based detection
+
+The implementation directly calls MediaRemote APIs:
+- `MRMediaRemoteGetNowPlayingInfo` - Get current track information
+- `MRMediaRemoteRegisterForNowPlayingNotifications` - Receive real-time updates
+- `MRMediaRemoteGetNowPlayingApplicationIsPlaying` - Get playback state
+
+### Lyrics Sources
+
+LyricBar searches for lyrics from multiple sources:
+1. **LRCLIB** (Primary) - Free, community-driven, supports synced lyrics
+2. **Musixmatch** (Fallback) - Extensive database with translations
+
 ## Usage
 
 1. Launch LyricBar - it will appear in your menu bar
@@ -76,31 +106,35 @@ Set up custom keyboard shortcuts in Settings > Shortcuts:
 
 ```
 Sources/LyricBar/
-├── LyricBarApp.swift          # Main app entry point
+├── LyricBarApp.swift              # Main app entry point
 ├── Controllers/
-│   ├── PlayerController.swift  # Music player integration
-│   └── LyricsController.swift  # Lyrics management
+│   ├── PlayerController.swift      # Music player orchestration
+│   ├── NativeSystemPlayer.swift    # Native MediaRemote integration
+│   └── LyricsController.swift      # Lyrics management
+├── Models/
+│   └── LyricsModels.swift         # Data models
+├── Services/
+│   └── LyricsService.swift        # Lyrics providers (LRCLIB, Musixmatch)
 ├── Views/
-│   ├── MenuBarView.swift       # Menu bar popover
-│   ├── DesktopLyricsView.swift # Desktop overlay
-│   ├── LyricsHUDView.swift     # Lyrics window
-│   └── SettingsView.swift      # Preferences
-├── Extensions/
-│   ├── Lyrics+Extensions.swift
-│   └── UserDefaults+Extensions.swift
+│   ├── MenuBarView.swift          # Menu bar popover
+│   ├── DesktopLyricsView.swift    # Desktop overlay
+│   ├── LyricsHUDView.swift        # Lyrics window
+│   └── SettingsView.swift         # Preferences
 └── Resources/
     ├── Assets.xcassets
-    ├── Info.plist
     └── LyricBar.entitlements
 ```
 
 ## Dependencies
 
-- [MusicPlayer](https://github.com/ddddxxx/MusicPlayer) - Music player integration
-- [LyricsKit](https://github.com/ddddxxx/LyricsKit) - Lyrics fetching and parsing
+- [MusicPlayer](https://github.com/ddddxxx/MusicPlayer) - Music player integration (AppleScript-based)
 - [SnapKit](https://github.com/SnapKit/SnapKit) - Auto Layout DSL
 - [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts) - Keyboard shortcuts
 - [Defaults](https://github.com/sindresorhus/Defaults) - UserDefaults wrapper
+
+### System Frameworks
+
+- **MediaRemote** (Private Framework) - System-wide now playing detection
 
 ## Technologies
 
