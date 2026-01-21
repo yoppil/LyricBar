@@ -2,12 +2,41 @@
 //  MenuBarView.swift
 //  LyricBar
 //
-//  Menu bar popover content view.
+//  Menu bar popover content view with in-popover navigation.
 //
 
 import SwiftUI
+import KeyboardShortcuts
 
+// MARK: - Navigation State
+enum MenuBarScreen {
+    case main
+    case settings
+    case searchLyrics
+}
+
+// MARK: - Root MenuBar View
 struct MenuBarView: View {
+    @State private var currentScreen: MenuBarScreen = .main
+    
+    var body: some View {
+        Group {
+            switch currentScreen {
+            case .main:
+                MainMenuView(currentScreen: $currentScreen)
+            case .settings:
+                EmbeddedSettingsView(currentScreen: $currentScreen)
+            case .searchLyrics:
+                EmbeddedSearchLyricsView(currentScreen: $currentScreen)
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: currentScreen)
+    }
+}
+
+// MARK: - Main Menu View
+struct MainMenuView: View {
+    @Binding var currentScreen: MenuBarScreen
     @ObservedObject private var playerController = PlayerController.shared
     @ObservedObject private var lyricsController = LyricsController.shared
     
@@ -34,7 +63,7 @@ struct MenuBarView: View {
             Divider()
             
             // App Controls
-            AppControlsSection()
+            AppControlsSection(currentScreen: $currentScreen)
         }
         .padding()
         .frame(width: 320)
@@ -184,8 +213,8 @@ struct QuickActionsSection: View {
 
 // MARK: - App Controls Section
 struct AppControlsSection: View {
+    @Binding var currentScreen: MenuBarScreen
     @ObservedObject private var playerController = PlayerController.shared
-    @State private var showingSearchSheet = false
     
     var body: some View {
         VStack(spacing: 8) {
@@ -200,7 +229,7 @@ struct AppControlsSection: View {
             
             HStack {
                 Button("Search Lyrics") {
-                    showingSearchSheet = true
+                    currentScreen = .searchLyrics
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
@@ -208,7 +237,7 @@ struct AppControlsSection: View {
                 Spacer()
                 
                 Button("Settings") {
-                    NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
+                    currentScreen = .settings
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
@@ -220,15 +249,222 @@ struct AppControlsSection: View {
                 .controlSize(.small)
             }
         }
-        .sheet(isPresented: $showingSearchSheet) {
-            SearchLyricsView()
+    }
+}
+
+// MARK: - Embedded Settings View
+struct EmbeddedSettingsView: View {
+    @Binding var currentScreen: MenuBarScreen
+    
+    var body: some View {
+        VStack(spacing: 0) {
+            // Header with back button
+            HStack {
+                Button(action: { currentScreen = .main }) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "chevron.left")
+                        Text("Back")
+                    }
+                }
+                .buttonStyle(.plain)
+                .foregroundColor(.accentColor)
+                
+                Spacer()
+                
+                Text("Settings")
+                    .font(.headline)
+                
+                Spacer()
+                
+                // Invisible spacer for centering
+                HStack(spacing: 4) {
+                    Image(systemName: "chevron.left")
+                    Text("Back")
+                }
+                .opacity(0)
+            }
+            .padding(.horizontal)
+            .padding(.vertical, 8)
+            
+            Divider()
+            
+            // Settings Content with tabs
+            TabView {
+                EmbeddedGeneralSettingsView()
+                    .tabItem {
+                        Label("General", systemImage: "gear")
+                    }
+                
+                EmbeddedAppearanceSettingsView()
+                    .tabItem {
+                        Label("Appearance", systemImage: "paintbrush")
+                    }
+                
+                EmbeddedLyricsSettingsView()
+                    .tabItem {
+                        Label("Lyrics", systemImage: "text.quote")
+                    }
+                
+                EmbeddedShortcutsSettingsView()
+                    .tabItem {
+                        Label("Shortcuts", systemImage: "keyboard")
+                    }
+            }
+            .frame(height: 350)
+        }
+        .frame(width: 400)
+        .padding(.bottom, 8)
+    }
+}
+
+// MARK: - Embedded General Settings
+struct EmbeddedGeneralSettingsView: View {
+    @ObservedObject private var playerController = PlayerController.shared
+    @AppStorage("launchAtLogin") private var launchAtLogin = false
+    @AppStorage("autoSearchLyrics") private var autoSearchLyrics = true
+    @AppStorage("saveSearchedLyrics") private var saveSearchedLyrics = true
+    
+    var body: some View {
+        Form {
+            Section("Music Player") {
+                Picker("Preferred Player", selection: $playerController.selectedPlayer) {
+                    ForEach(SupportedPlayer.allCases) { player in
+                        Text(player.rawValue).tag(player)
+                    }
+                }
+                .pickerStyle(.menu)
+            }
+            
+            Section("Launch") {
+                Toggle("Launch at Login", isOn: $launchAtLogin)
+            }
+            
+            Section("Lyrics") {
+                Toggle("Auto-search lyrics", isOn: $autoSearchLyrics)
+                Toggle("Save lyrics locally", isOn: $saveSearchedLyrics)
+            }
+        }
+        .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+    }
+}
+
+// MARK: - Embedded Appearance Settings
+struct EmbeddedAppearanceSettingsView: View {
+    @AppStorage("desktopLyricsEnabled") private var desktopLyricsEnabled = true
+    @AppStorage("showLyricsInMenuBar") private var showLyricsInMenuBar = true
+    @AppStorage("desktopLyricsFontSize") private var desktopLyricsFontSize: Double = 28
+    @AppStorage("desktopLyricsShadowEnabled") private var shadowEnabled = true
+    @AppStorage("desktopLyricsBackgroundEnabled") private var backgroundEnabled = true
+    @AppStorage("hideLyricsWhenPaused") private var hideLyricsWhenPaused = false
+    
+    var body: some View {
+        Form {
+            Section("Display") {
+                Toggle("Desktop Lyrics", isOn: $desktopLyricsEnabled)
+                Toggle("Menu Bar Lyrics", isOn: $showLyricsInMenuBar)
+                Toggle("Hide when paused", isOn: $hideLyricsWhenPaused)
+            }
+            
+            Section("Desktop Style") {
+                HStack {
+                    Text("Font Size")
+                    Slider(value: $desktopLyricsFontSize, in: 16...48, step: 2)
+                    Text("\(Int(desktopLyricsFontSize))pt")
+                        .frame(width: 40)
+                }
+                Toggle("Shadow", isOn: $shadowEnabled)
+                Toggle("Background", isOn: $backgroundEnabled)
+            }
+        }
+        .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+    }
+}
+
+// MARK: - Embedded Lyrics Settings
+struct EmbeddedLyricsSettingsView: View {
+    @AppStorage("preferBilingualLyrics") private var preferBilingualLyrics = true
+    @AppStorage("strictSearchEnabled") private var strictSearchEnabled = false
+    
+    var body: some View {
+        Form {
+            Section("Search") {
+                Toggle("Strict Search", isOn: $strictSearchEnabled)
+            }
+            
+            Section("Display") {
+                Toggle("Prefer Bilingual", isOn: $preferBilingualLyrics)
+            }
+            
+            Section("Storage") {
+                Button("Open Lyrics Folder") {
+                    openLyricsFolder()
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+    }
+    
+    private func openLyricsFolder() {
+        let applicationSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+        let lyricsDir = applicationSupport.appendingPathComponent("LyricBar/Lyrics")
+        
+        if !FileManager.default.fileExists(atPath: lyricsDir.path) {
+            try? FileManager.default.createDirectory(at: lyricsDir, withIntermediateDirectories: true)
+        }
+        
+        NSWorkspace.shared.open(lyricsDir)
+    }
+}
+
+// MARK: - Embedded Shortcuts Settings
+struct EmbeddedShortcutsSettingsView: View {
+    var body: some View {
+        Form {
+            Section("Keyboard Shortcuts") {
+                KeyboardShortcuts.Recorder("Toggle Desktop", name: .toggleDesktopLyrics)
+                KeyboardShortcuts.Recorder("Toggle Menu Bar", name: .toggleMenuBarLyrics)
+                KeyboardShortcuts.Recorder("Offset +", name: .increaseOffset)
+                KeyboardShortcuts.Recorder("Offset -", name: .decreaseOffset)
+            }
+        }
+        .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+        .onAppear {
+            setupShortcutHandlers()
+        }
+    }
+    
+    private func setupShortcutHandlers() {
+        KeyboardShortcuts.onKeyUp(for: .toggleDesktopLyrics) {
+            let current = UserDefaults.standard.bool(forKey: "desktopLyricsEnabled")
+            UserDefaults.standard.set(!current, forKey: "desktopLyricsEnabled")
+        }
+        
+        KeyboardShortcuts.onKeyUp(for: .toggleMenuBarLyrics) {
+            let current = UserDefaults.standard.bool(forKey: "showLyricsInMenuBar")
+            UserDefaults.standard.set(!current, forKey: "showLyricsInMenuBar")
+        }
+        
+        KeyboardShortcuts.onKeyUp(for: .increaseOffset) {
+            Task { @MainActor in
+                LyricsController.shared.increaseOffset()
+            }
+        }
+        
+        KeyboardShortcuts.onKeyUp(for: .decreaseOffset) {
+            Task { @MainActor in
+                LyricsController.shared.decreaseOffset()
+            }
         }
     }
 }
 
-// MARK: - Search Lyrics View
-struct SearchLyricsView: View {
-    @Environment(\.dismiss) private var dismiss
+// MARK: - Embedded Search Lyrics View
+struct EmbeddedSearchLyricsView: View {
+    @Binding var currentScreen: MenuBarScreen
     @ObservedObject private var lyricsController = LyricsController.shared
     @ObservedObject private var playerController = PlayerController.shared
     
@@ -236,40 +472,65 @@ struct SearchLyricsView: View {
     @State private var searchArtist = ""
     
     var body: some View {
-        VStack(spacing: 16) {
-            Text("Search Lyrics")
-                .font(.headline)
-            
-            TextField("Title", text: $searchTitle)
-                .textFieldStyle(.roundedBorder)
-            
-            TextField("Artist", text: $searchArtist)
-                .textFieldStyle(.roundedBorder)
-            
+        VStack(spacing: 0) {
+            // Header with back button
             HStack {
-                Button("Cancel") {
-                    dismiss()
+                Button(action: { currentScreen = .main }) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "chevron.left")
+                        Text("Back")
+                    }
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.plain)
+                .foregroundColor(.accentColor)
                 
                 Spacer()
                 
-                Button("Search") {
-                    Task {
-                        await lyricsController.searchLyrics(
-                            title: searchTitle,
-                            artist: searchArtist,
-                            duration: playerController.currentTrack?.duration ?? 0
-                        )
-                        dismiss()
-                    }
+                Text("Search Lyrics")
+                    .font(.headline)
+                
+                Spacer()
+                
+                // Invisible spacer for centering
+                HStack(spacing: 4) {
+                    Image(systemName: "chevron.left")
+                    Text("Back")
                 }
-                .buttonStyle(.borderedProminent)
-                .disabled(searchTitle.isEmpty)
+                .opacity(0)
             }
+            .padding(.horizontal)
+            .padding(.vertical, 8)
+            
+            Divider()
+            
+            // Search Form
+            VStack(spacing: 16) {
+                TextField("Title", text: $searchTitle)
+                    .textFieldStyle(.roundedBorder)
+                
+                TextField("Artist", text: $searchArtist)
+                    .textFieldStyle(.roundedBorder)
+                
+                HStack {
+                    Spacer()
+                    
+                    Button("Search") {
+                        Task {
+                            await lyricsController.searchLyrics(
+                                title: searchTitle,
+                                artist: searchArtist,
+                                duration: playerController.currentTrack?.duration ?? 0
+                            )
+                            currentScreen = .main
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(searchTitle.isEmpty)
+                }
+            }
+            .padding()
         }
-        .padding()
-        .frame(width: 300)
+        .frame(width: 320)
         .onAppear {
             if let track = playerController.currentTrack {
                 searchTitle = track.title ?? ""
