@@ -305,7 +305,7 @@ struct EmbeddedSettingsView: View {
             .padding(.horizontal)
             .padding(.vertical, 8)
             
-            // Modern Segmented Tab Bar with Liquid Glass
+            // Modern Segmented Tab Bar with sliding animation
             HStack(spacing: 4) {
                 ForEach(SettingsTab.allCases, id: \.self) { tab in
                     Button(action: { 
@@ -325,7 +325,7 @@ struct EmbeddedSettingsView: View {
                         .background {
                             if selectedTab == tab {
                                 Capsule()
-                                    .fill(Color.accentColor.opacity(0.9))
+                                    .fill(Color.accentColor)
                                     .matchedGeometryEffect(id: "activeTab", in: tabAnimation)
                             }
                         }
@@ -334,8 +334,11 @@ struct EmbeddedSettingsView: View {
                     .buttonStyle(.plain)
                 }
             }
-            .padding(5)
-            .glassEffect(.regular.tint(.clear), in: .capsule)
+            .padding(4)
+            .background(
+                Capsule()
+                    .fill(Color(nsColor: .controlBackgroundColor))
+            )
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             

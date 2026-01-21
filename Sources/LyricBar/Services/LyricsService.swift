@@ -8,7 +8,7 @@
 import Foundation
 
 // MARK: - Lyrics Provider Protocol
-protocol LyricsProvider: Sendable {
+protocol LyricsProvider {
     var name: String { get }
     func searchLyrics(title: String, artist: String, duration: TimeInterval) async throws -> [Lyrics]
 }
