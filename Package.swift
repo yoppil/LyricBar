@@ -1,4 +1,4 @@
-// swift-tools-version: 5.9
+// swift-tools-version: 6.2
 // The swift-tools-version declares the minimum version of Swift required to build this package.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public
@@ -10,7 +10,7 @@ import PackageDescription
 let package = Package(
     name: "LyricBar",
     platforms: [
-        .macOS(.v14)
+        .macOS(.v26)
     ],
     products: [
         .executable(name: "LyricBar", targets: ["LyricBar"])
@@ -37,6 +37,9 @@ let package = Package(
             path: "Sources/LyricBar",
             resources: [
                 .process("Resources")
+            ],
+            swiftSettings: [
+                .swiftLanguageMode(.v5)
             ]
         )
     ]

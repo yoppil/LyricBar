@@ -12,7 +12,7 @@ import MusicPlayer
 // MARK: - MediaRemote Framework Bridge (Dynamic Loading)
 
 /// MediaRemote framework function pointers loaded at runtime
-private class MediaRemoteLoader {
+private final class MediaRemoteLoader: @unchecked Sendable {
     static let shared = MediaRemoteLoader()
     
     private var handle: UnsafeMutableRawPointer?

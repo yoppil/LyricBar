@@ -42,6 +42,7 @@ struct MenuBarLabel: View {
 }
 
 // MARK: - App Delegate
+@MainActor
 class AppDelegate: NSObject, NSApplicationDelegate {
     var desktopLyricsWindow: DesktopLyricsWindowController?
     
@@ -64,9 +65,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         )
     }
     
-    func applicationWillTerminate(_ notification: Notification) {
+    nonisolated func applicationWillTerminate(_ notification: Notification) {
         // Save any pending state
-        LyricsController.shared.savePendingLyrics()
+        Task { @MainActor in
+            LyricsController.shared.savePendingLyrics()
+        }
     }
     
     @objc private func handleDesktopLyricsSettingChanged() {

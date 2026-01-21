@@ -252,9 +252,28 @@ struct AppControlsSection: View {
     }
 }
 
+// MARK: - Settings Tab
+enum SettingsTab: String, CaseIterable {
+    case general = "General"
+    case appearance = "Appearance"
+    case lyrics = "Lyrics"
+    case shortcuts = "Shortcuts"
+    
+    var icon: String {
+        switch self {
+        case .general: return "gear"
+        case .appearance: return "paintbrush"
+        case .lyrics: return "text.quote"
+        case .shortcuts: return "keyboard"
+        }
+    }
+}
+
 // MARK: - Embedded Settings View
 struct EmbeddedSettingsView: View {
     @Binding var currentScreen: MenuBarScreen
+    @State private var selectedTab: SettingsTab = .general
+    @Namespace private var tabAnimation
     
     var body: some View {
         VStack(spacing: 0) {
@@ -286,31 +305,56 @@ struct EmbeddedSettingsView: View {
             .padding(.horizontal)
             .padding(.vertical, 8)
             
+            // Modern Segmented Tab Bar with Liquid Glass
+            HStack(spacing: 4) {
+                ForEach(SettingsTab.allCases, id: \.self) { tab in
+                    Button(action: { 
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                            selectedTab = tab 
+                        }
+                    }) {
+                        HStack(spacing: 5) {
+                            Image(systemName: tab.icon)
+                                .font(.system(size: 11))
+                            Text(tab.rawValue)
+                                .font(.system(size: 12, weight: .medium))
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .foregroundColor(selectedTab == tab ? .white : .secondary)
+                        .background {
+                            if selectedTab == tab {
+                                Capsule()
+                                    .fill(Color.accentColor.opacity(0.9))
+                                    .matchedGeometryEffect(id: "activeTab", in: tabAnimation)
+                            }
+                        }
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(5)
+            .glassEffect(.regular.tint(.clear), in: .capsule)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            
             Divider()
             
-            // Settings Content with tabs
-            TabView {
-                EmbeddedGeneralSettingsView()
-                    .tabItem {
-                        Label("General", systemImage: "gear")
-                    }
-                
-                EmbeddedAppearanceSettingsView()
-                    .tabItem {
-                        Label("Appearance", systemImage: "paintbrush")
-                    }
-                
-                EmbeddedLyricsSettingsView()
-                    .tabItem {
-                        Label("Lyrics", systemImage: "text.quote")
-                    }
-                
-                EmbeddedShortcutsSettingsView()
-                    .tabItem {
-                        Label("Shortcuts", systemImage: "keyboard")
-                    }
+            // Content
+            Group {
+                switch selectedTab {
+                case .general:
+                    EmbeddedGeneralSettingsView()
+                case .appearance:
+                    EmbeddedAppearanceSettingsView()
+                case .lyrics:
+                    EmbeddedLyricsSettingsView()
+                case .shortcuts:
+                    EmbeddedShortcutsSettingsView()
+                }
             }
-            .frame(height: 350)
+            .frame(height: 300)
         }
         .frame(width: 400)
         .padding(.bottom, 8)
