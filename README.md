@@ -159,7 +159,8 @@ Lyrics are fetched from various sources via [LyricsKit](https://github.com/ddddx
 
 ## License
 
-MIT License - See [LICENSE](LICENSE) for details.
+This project is licensed under the Mozilla Public License 2.0 (MPL-2.0).  
+See [LICENSE.txt](LICENSE.txt) for the full license text.
 
 ## Disclaimer
 
