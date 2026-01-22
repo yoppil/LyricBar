@@ -20,6 +20,7 @@ final class LyricsController: ObservableObject {
     @Published private(set) var currentLineIndex: Int?
     @Published private(set) var nextLine: String?
     @Published private(set) var isSearching: Bool = false
+    @Published private(set) var showTrackInfo: Bool = false  // 歌詞表示前に曲情報を表示するフラグ
     @Published var lyricsOffset: Int = 0 {
         didSet {
             currentLyrics?.offset = lyricsOffset
@@ -62,6 +63,7 @@ final class LyricsController: ObservableObject {
         currentLineIndex = nil
         nextLine = nil
         lyricsOffset = 0
+        showTrackInfo = true  // 曲が変わったら曲情報を表示開始
         
         guard let track = track else {
             print("[LyricsController] No track, returning")
@@ -214,6 +216,7 @@ final class LyricsController: ObservableObject {
         if let index = index {
             currentLineIndex = index
             currentLine = lyrics.lines[index].content
+            showTrackInfo = false  // 歌詞が表示されたら曲情報の表示を終了
             
             // Get next line
             if let nextIdx = nextIdx, nextIdx < lyrics.lines.count {

@@ -29,11 +29,16 @@ struct LyricBarApp: App {
 // MARK: - Menu Bar Label
 struct MenuBarLabel: View {
     @ObservedObject private var controller = LyricsController.shared
+    @ObservedObject private var playerController = PlayerController.shared
     @AppStorage("showLyricsInMenuBar") private var showLyricsInMenuBar = true
     
     var body: some View {
         if showLyricsInMenuBar, let lyrics = controller.currentLine, !lyrics.isEmpty {
             Text(lyrics)
+                .lineLimit(1)
+        } else if showLyricsInMenuBar, controller.showTrackInfo, let track = playerController.currentTrack {
+            // 歌詞表示前は曲名・歌手名を表示
+            Text("\(track.title ?? "Unknown") - \(track.artist ?? "Unknown")")
                 .lineLimit(1)
         } else {
             Image(systemName: "music.note")
